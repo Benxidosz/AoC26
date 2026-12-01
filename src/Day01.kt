@@ -5,11 +5,11 @@ fun main() {
             countMap[it] = countMap.getOrDefault(it, 0u) + 1u
         }
 
-        val sortedKeys = countMap.keys.sortedByDescending { countMap[it] ?: 0u }
+        val sortedEntries = countMap.entries.sortedByDescending { it.value }
 
-        (sortedKeys[0] to sortedKeys[1] to sortedKeys[2]).println()
+        sortedEntries.take(3).println()
 
-        return sortedKeys[0] * sortedKeys[1] * sortedKeys[2]
+        return sortedEntries.take(3).fold(1u) { acc, it -> acc * it.key }
     }
 
     fun part2(input: List<String>): UInt {
@@ -18,11 +18,11 @@ fun main() {
             countMap[it] = countMap.getOrDefault(it, 0u) + 1u
         }
 
-        val sortedKeys = countMap.keys.sortedBy { countMap[it] ?: 0u }
+        val sortedEntries = countMap.entries.sortedBy { it.value }
 
-        (sortedKeys[0] to sortedKeys[1] to sortedKeys[2]).println()
+        sortedEntries.take(3).println()
 
-        return sortedKeys[0] * sortedKeys[1] * sortedKeys[2]
+        return sortedEntries.take(3).fold(1u) { acc, it -> acc * it.key }
     }
 
     // Test if implementation meets criteria from the description, like:
