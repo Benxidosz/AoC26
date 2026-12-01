@@ -1,4 +1,4 @@
-# AoC25
+# AoC26
 
 Welcome to the Advent of Code[^aoc] Kotlin project created by [benxidosz][github] using the [Advent of Code Kotlin Template][template] delivered by JetBrains.
 
