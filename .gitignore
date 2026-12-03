@@ -4,4 +4,5 @@
 build
 src/**/*.txt
 resources/**/*.txt
+task/
 local.properties
