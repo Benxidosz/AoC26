@@ -2,6 +2,7 @@ import java.math.BigInteger
 import java.security.MessageDigest
 import kotlin.io.path.Path
 import kotlin.io.path.readText
+import kotlin.math.abs
 
 /**
  * Reads lines from the given input txt file.
@@ -64,6 +65,10 @@ fun <T> List<List<T>>.get(pos: IPos) = get(pos.y)[pos.x]
 
 fun <T> List<MutableList<T>>.set(pos: IPos, value: T) {
     get(pos.y)[pos.x] = value
+}
+
+fun distance(p1: IPos, p2: IPos): Int {
+    return abs(p1.x - p2.x) + abs(p1.y - p2.y)
 }
 
 fun ULong.con(other: ULong) = (toString() + other.toString()).toULong()
