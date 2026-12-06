@@ -3,6 +3,7 @@ import java.security.MessageDigest
 import kotlin.io.path.Path
 import kotlin.io.path.readText
 import kotlin.math.abs
+import kotlin.math.pow
 
 /**
  * Reads lines from the given input txt file.
@@ -46,7 +47,10 @@ data class IPos(var x: Int, var y: Int) {
     fun rotate90CW() = IPos(y, x * -1)
     fun rotate90CCW() = IPos(y * -1, x)
     fun length() = x + y
+    fun pow(other: Int) = IPos(x.toDouble().pow(other).toInt(), y.toDouble().pow(other).toInt())
 }
+
+data class Point(val x: Double, val y: Double)
 
 fun <T> List<T>.containsAny(other: List<T>): Boolean {
     other.forEach {
