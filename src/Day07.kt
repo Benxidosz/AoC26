@@ -1,5 +1,6 @@
-import kotlin.collections.fold
-import kotlin.collections.mutableListOf
+import com.microsoft.z3.IntNum
+import com.microsoft.z3.Status
+import kotlin.to
 
 fun main() {
     fun part1(input: List<String>): Int {
@@ -42,79 +43,104 @@ fun main() {
     }
 
     fun part2(input: List<String>): Int {
-        val instructionMap = mutableMapOf<String, MutableList<String>>()
-        val instructions = mutableMapOf<String, MutableList<() -> (IPos?)>>()
+        val expMap = mutableMapOf<String, MutableList<String>>()
 
-        fun resolveOps(ops: MutableList<() -> IPos?>): IPos? = ops.fold(null as IPos?) { acc, op ->
-            acc ?: op()
-        }
+        val pointToFind = "X"
 
-        input.forEach { line ->
-            val (key, value) = line.split(" is ")
-            instructionMap.getOrPut(key) { mutableListOf() }.add(value)
+        z3 {
+            val parameterMap = mutableMapOf<String, Pair<IntE, IntE>>()
+            val versionMap = mutableMapOf<String, Int>()
+            val solver = ctx.mkSolver()
+            input.forEach { line ->
+                val [pName, exp] = line.split(" is ")
 
-            val split = line.split(" ")
-            val op: () -> IPos? = when (split.size) {
-                4 -> {
-                    {
-                        val (x, y) = split[3].split(',').map { it.toInt() }
-                        IPos(x, y)
-                    }
+                val pVersion = versionMap.getOrPut(pName) { 0 } + 1
+                versionMap[pName] = pVersion
+                val pVersionName = "$pName#${pVersion}"
+                val current = parameterMap.getOrPut(pVersionName) {
+                    int("${pVersionName}_x") to int("${pVersionName}_y")
                 }
-                5 -> {
-                    {
-                        val p = resolveOps(instructions.getOrElse(split[4]) { mutableListOf() })
-                        val (x, y) = split[2]
+
+                val split = exp.split(" ")
+                when (split.size) {
+                    2 -> {
+                        val [x, y] = split[1].split(',').map { it.toInt() }
+                        solver.assertAndTrack(current.first eq ctx.mkInt(x), ctx.mkBoolConst("$pVersionName $exp"))
+                        solver.add(current.second eq ctx.mkInt(y))
+                    }
+
+                    3 -> {
+                        val aName = split[2]
+                        val aVersion = versionMap.getOrElse(aName) { 1 }
+                        val aVersionName = "$aName#${aVersion}"
+                        val a = parameterMap.getOrPut(aVersionName ) {
+                            int("${aVersionName}_x") to int("${aVersionName}_y")
+                        }
+
+                        val [x, y] = split[0]
                             .replace("+", "")
                             .split(',')
                             .map { it.toInt() }
-                        if (p != null) {
-                            p + IPos(x, y)
-                        } else {
-                            null as IPos?
-                        }
-                    }
-                }
-                6 -> {
-                    {
-                        val p1 = resolveOps(instructions.getOrElse(split[3]) { mutableListOf() })
-                        val p2 = resolveOps(instructions.getOrElse(split[5]) { mutableListOf() })
-                        if (p1 != null && p2 != null) {
-                            ((p2 - p1) / 2) + p1
-                        } else {
-                            null as IPos?
-                        }
-                    }
-                }
-                else -> {
-                    {
-                        null as IPos?
-                    }
-                }
-            }
-            instructions.getOrPut(key) { mutableListOf() }.add(op)
-        }
-        
-        val parameters = mutableSetOf<String>()
-        instructionMap.forEach { (key, value) ->
-            parameters.add(key)
-            value.forEach { instruction ->
-                val split = instruction.split(" ")
-                when (split.size) {
-                    3 -> {
-                        parameters.add(split[2])
-                    }
-                    4 -> {
-                        parameters.add(split[1])
-                        parameters.add(split[3])
-                    }
-                }
-            }
-        }
 
-        val test = "TJ"
-        instructionMap[test].println()
-        resolveOps(instructions.getOrElse(test) {mutableListOf()}).println()
+                        solver.add(current.first eq a.first + ctx.mkInt(x))
+                        solver.add(current.second eq a.second + ctx.mkInt(y))
+                    }
+
+                    4 -> {
+                        val aName = split[1]
+                        val aVersion = versionMap.getOrElse(aName) { 1 }
+                        val aVersionName = "$aName#${aVersion}"
+                        val a =
+                            parameterMap.getOrPut(aVersionName ) {
+                                int("${aVersionName}_x") to int("${aVersionName}_y")
+                            }
+
+                        val bName = split[3]
+                        val bVersion = versionMap.getOrElse(bName) { 1 }
+                        val bVersionName = "$bName#${bVersion}"
+
+                        val b = parameterMap.getOrPut(bVersionName ) {
+                            int("${bVersionName}_x") to int("${bVersionName}_y")
+                        }
+                        solver.assertAndTrack(b.first - a.first eq (current.first - a.first) * ctx.mkInt(2), ctx.mkBoolConst("$pVersionName $exp"))
+                        solver.add(b.second - a.second eq (current.second - a.second) * ctx.mkInt(2))
+                    }
+                }
+
+            }
+
+            when (solver.check()) {
+                Status.SATISFIABLE -> {
+                    val m = solver.model
+                    val version = versionMap.getOrElse(pointToFind) { 1 }
+                    val versionName = "$pointToFind#${version}"
+
+                    versionName.println()
+                    val xv = (m.eval(parameterMap[versionName]!!.first, true) as IntNum).int64
+                    val yv = (m.eval(parameterMap[versionName]!!.second, true) as IntNum).int64
+                    println("x=$xv y=$yv")
+                    val x = parameterMap[versionName]!!
+                    solver.push()
+                    solver.add((x.first neq ctx.mkInt(xv)) or (x.second neq ctx.mkInt(yv)))
+                    when (solver.check()) {
+                        Status.UNSATISFIABLE -> println("X is unique")
+                        Status.SATISFIABLE -> {
+                            val m2 = solver.model
+                            println("NOT unique, another solution: " +
+                                    "${(m2.eval(x.first, true) as IntNum).int64}, ${(m2.eval(x.second, true) as IntNum).int64}")
+                        }
+                        else -> println("unknown")
+                    }
+                    solver.pop()
+                }
+
+                Status.UNSATISFIABLE -> {
+                    println("No solution exists")
+                    solver.unsatCore.forEach { println(it) }
+                }
+                else -> println("Z3 gave up: ${solver.reasonUnknown}")
+            }
+        }
 
         return 0
     }
