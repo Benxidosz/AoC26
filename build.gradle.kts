@@ -21,3 +21,7 @@ tasks {
 kotlin {
     jvmToolchain(21)
 }
+
+dependencies {
+    implementation("tools.aqua:z3-turnkey:4.14.1")
+}
