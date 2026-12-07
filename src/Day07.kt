@@ -1,4 +1,5 @@
 import kotlin.collections.fold
+import kotlin.collections.mutableListOf
 
 fun main() {
     fun part1(input: List<String>): Int {
@@ -42,9 +43,56 @@ fun main() {
 
     fun part2(input: List<String>): Int {
         val instructionMap = mutableMapOf<String, MutableList<String>>()
-        input.forEach { 
-            val (key, value) = it.split(" is ")
+        val instructions = mutableMapOf<String, MutableList<() -> (IPos?)>>()
+
+        fun resolveOps(ops: MutableList<() -> IPos?>): IPos? = ops.fold(null as IPos?) { acc, op ->
+            acc ?: op()
+        }
+
+        input.forEach { line ->
+            val (key, value) = line.split(" is ")
             instructionMap.getOrPut(key) { mutableListOf() }.add(value)
+
+            val split = line.split(" ")
+            val op: () -> IPos? = when (split.size) {
+                4 -> {
+                    {
+                        val (x, y) = split[3].split(',').map { it.toInt() }
+                        IPos(x, y)
+                    }
+                }
+                5 -> {
+                    {
+                        val p = resolveOps(instructions.getOrElse(split[4]) { mutableListOf() })
+                        val (x, y) = split[2]
+                            .replace("+", "")
+                            .split(',')
+                            .map { it.toInt() }
+                        if (p != null) {
+                            p + IPos(x, y)
+                        } else {
+                            null as IPos?
+                        }
+                    }
+                }
+                6 -> {
+                    {
+                        val p1 = resolveOps(instructions.getOrElse(split[3]) { mutableListOf() })
+                        val p2 = resolveOps(instructions.getOrElse(split[5]) { mutableListOf() })
+                        if (p1 != null && p2 != null) {
+                            ((p2 - p1) / 2) + p1
+                        } else {
+                            null as IPos?
+                        }
+                    }
+                }
+                else -> {
+                    {
+                        null as IPos?
+                    }
+                }
+            }
+            instructions.getOrPut(key) { mutableListOf() }.add(op)
         }
         
         val parameters = mutableSetOf<String>()
@@ -63,7 +111,11 @@ fun main() {
                 }
             }
         }
-        instructionMap.filter { entry -> entry.value.any { it.contains("DTCGGQ") } }.println()
+
+        val test = "TJ"
+        instructionMap[test].println()
+        resolveOps(instructions.getOrElse(test) {mutableListOf()}).println()
+
         return 0
     }
 
@@ -71,8 +123,8 @@ fun main() {
     val testInput = readInput("Day07_test")
     "Test part1:".println()
     part1(testInput).println()
-//    "Test part2:".println()
-    part2(testInput).println()
+    "Test part2:".println()
+//    part2(testInput).println()
 
     // Read the input from the `src/Day01.txt` file.
     val input = readInput("Day07")
