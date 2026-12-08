@@ -1,5 +1,7 @@
-import kotlin.io.path.Path
-import kotlin.io.path.bufferedWriter
+import com.microsoft.z3.Status
+import com.microsoft.z3.ArithExpr
+import com.microsoft.z3.RatNum
+import com.microsoft.z3.RealSort
 
 fun main() {
     fun resolveOps(ops: MutableList<() -> IPos?>) = ops.fold(null as IPos?) { acc, op -> acc ?: op() }
@@ -59,131 +61,98 @@ fun main() {
     }
 
     fun part2(input: List<String>): Int {
-        val instructions = loadOperations(input)
-        val validPoints = mutableSetOf<Pair<String, IPos>>()
-        val parameters = instructions.keys.toList()
-        var minX = Int.MAX_VALUE
-        var minY = Int.MAX_VALUE
-        var maxX = Int.MIN_VALUE
-        var maxY = Int.MIN_VALUE
-        parameters.forEach { p ->
-            resolveOps(instructions[p]!!)?.let {
-                validPoints.add(p to it) 
-                minX = minOf(minX, it.x)
-                minY = minOf(minY, it.y)
-                maxX = maxOf(maxX, it.x)
-                maxY = maxOf(maxY, it.y)
-            }
-        }
-
-        Path("resources/Day07Solution.svg").bufferedWriter().use { writer ->
-            writer.write("<svg color=\"white\" width=\"${maxX - minX}\" height=\"${maxY - minY}\" xmlns=\"http://www.w3.org/2000/svg\">\n")
-            validPoints.forEach { p ->
-                val x = p.second.x - minX
-                val y = p.second.y - minY
-                writer.write("<circle cx=\"$x\" cy=\"$y\" r=\"5\" fill=\"black\" />\n")
-                writer.write("<text x=\"$x\" y=\"$y\" fill=\"red\">${p.first}</text>\n")
-            }
-            writer.write("</svg>")
-        }
-        
-        validPoints.size.println()
-        resolveOps(instructions["SB"]!!).println()
-
-//        z3 {
-//            val parameterMap = mutableMapOf<String, Pair<IntE, IntE>>()
-//            val versionMap = mutableMapOf<String, Int>()
-//            val solver = ctx.mkSolver()
-//            input.forEach { line ->
-//                val [pName, exp] = line.split(" is ")
-//
-//                val pVersion = versionMap.getOrPut(pName) { 0 } + 1
-//                versionMap[pName] = pVersion
-//                val pVersionName = "$pName#${pVersion}"
-//                val current = parameterMap.getOrPut(pVersionName) {
-//                    int("${pVersionName}_x") to int("${pVersionName}_y")
-//                }
-//
-//                val split = exp.split(" ")
-//                when (split.size) {
-//                    2 -> {
-//                        val [x, y] = split[1].split(',').map { it.toInt() }
-//                        solver.assertAndTrack(current.first eq ctx.mkInt(x), ctx.mkBoolConst("$pVersionName $exp"))
-//                        solver.add(current.second eq ctx.mkInt(y))
-//                    }
-//
-//                    3 -> {
-//                        val aName = split[2]
-//                        val aVersion = versionMap.getOrElse(aName) { 1 }
-//                        val aVersionName = "$aName#${aVersion}"
-//                        val a = parameterMap.getOrPut(aVersionName ) {
-//                            int("${aVersionName}_x") to int("${aVersionName}_y")
-//                        }
-//
-//                        val [x, y] = split[0]
-//                            .replace("+", "")
-//                            .split(',')
-//                            .map { it.toInt() }
-//
-//                        solver.add(current.first eq a.first + ctx.mkInt(x))
-//                        solver.add(current.second eq a.second + ctx.mkInt(y))
-//                    }
-//
-//                    4 -> {
-//                        val aName = split[1]
-//                        val aVersion = versionMap.getOrElse(aName) { 1 }
-//                        val aVersionName = "$aName#${aVersion}"
-//                        val a =
-//                            parameterMap.getOrPut(aVersionName ) {
-//                                int("${aVersionName}_x") to int("${aVersionName}_y")
-//                            }
-//
-//                        val bName = split[3]
-//                        val bVersion = versionMap.getOrElse(bName) { 1 }
-//                        val bVersionName = "$bName#${bVersion}"
-//
-//                        val b = parameterMap.getOrPut(bVersionName ) {
-//                            int("${bVersionName}_x") to int("${bVersionName}_y")
-//                        }
-//                        solver.assertAndTrack(b.first - a.first eq (current.first - a.first) * ctx.mkInt(2), ctx.mkBoolConst("$pVersionName $exp"))
-//                        solver.add(b.second - a.second eq (current.second - a.second) * ctx.mkInt(2))
-//                    }
-//                }
-//
-//            }
-//
-//            when (solver.check()) {
-//                Status.SATISFIABLE -> {
-//                    val m = solver.model
-//                    val version = versionMap.getOrElse(pointToFind) { 1 }
-//                    val versionName = "$pointToFind#${version}"
-//
-//                    versionName.println()
-//                    val xv = (m.eval(parameterMap[versionName]!!.first, true) as IntNum).int64
-//                    val yv = (m.eval(parameterMap[versionName]!!.second, true) as IntNum).int64
-//                    println("x=$xv y=$yv")
-//                    val x = parameterMap[versionName]!!
-//                    solver.push()
-//                    solver.add((x.first neq ctx.mkInt(xv)) or (x.second neq ctx.mkInt(yv)))
-//                    when (solver.check()) {
-//                        Status.UNSATISFIABLE -> println("X is unique")
-//                        Status.SATISFIABLE -> {
-//                            val m2 = solver.model
-//                            println("NOT unique, another solution: " +
-//                                    "${(m2.eval(x.first, true) as IntNum).int64}, ${(m2.eval(x.second, true) as IntNum).int64}")
-//                        }
-//                        else -> println("unknown")
-//                    }
-//                    solver.pop()
-//                }
-//
-//                Status.UNSATISFIABLE -> {
-//                    println("No solution exists")
-//                    solver.unsatCore.forEach { println(it) }
-//                }
-//                else -> println("Z3 gave up: ${solver.reasonUnknown}")
+//        val instructions = loadOperations(input)
+//        val validPoints = mutableSetOf<Pair<String, IPos>>()
+//        val parameters = instructions.keys.toList()
+//        var minX = Int.MAX_VALUE
+//        var minY = Int.MAX_VALUE
+//        var maxX = Int.MIN_VALUE
+//        var maxY = Int.MIN_VALUE
+//        parameters.forEach { p ->
+//            resolveOps(instructions[p]!!)?.let {
+//                validPoints.add(p to it)
+//                minX = minOf(minX, it.x)
+//                minY = minOf(minY, it.y)
+//                maxX = maxOf(maxX, it.x)
+//                maxY = maxOf(maxY, it.y)
 //            }
 //        }
+//
+//        Path("resources/Day07Solution.svg").bufferedWriter().use { writer ->
+//            writer.write("<svg color=\"white\" width=\"${maxX - minX}\" height=\"${maxY - minY}\" xmlns=\"http://www.w3.org/2000/svg\">\n")
+//            validPoints.forEach { p ->
+//                val x = p.second.x - minX
+//                val y = p.second.y - minY
+//                writer.write("<circle cx=\"$x\" cy=\"$y\" r=\"5\" fill=\"black\" />\n")
+//                writer.write("<text x=\"$x\" y=\"$y\" fill=\"red\">${p.first}</text>\n")
+//            }
+//            writer.write("</svg>")
+//        }
+//
+//        validPoints.size.println()
+//        resolveOps(instructions["SB"]!!).println()
+
+        val pointToFind = "X"
+
+        z3 {
+            val vars = mutableMapOf<String, Pair<ArithExpr<RealSort>, ArithExpr<RealSort>>>()
+            fun point(name: String) = vars.getOrPut(name) {
+                ctx.mkRealConst("${name}_x") to ctx.mkRealConst("${name}_y")
+            }
+            fun parse(s: String) = s.replace("+", "").split(',').map { ctx.mkReal(it.toInt()) }
+            val two = ctx.mkReal(2)
+            val solver = ctx.mkSolver()
+
+            input.forEach { line ->
+                val [name, exp] = line.split(" is ")
+                val cur = point(name)
+                val split = exp.split(" ")
+                when (split.size) {
+                    // "at x,y"
+                    2 -> {
+                        val [x, y] = parse(split[1])
+                        solver.add(ctx.mkEq(cur.first, x))
+                        solver.add(ctx.mkEq(cur.second, y))
+                    }
+                    // "dx,dy from A"  ->  cur = A + d
+                    3 -> {
+                        val a = point(split[2])
+                        val [dx, dy] = parse(split[0])
+                        solver.add(ctx.mkEq(cur.first, ctx.mkAdd(a.first, dx)))
+                        solver.add(ctx.mkEq(cur.second, ctx.mkAdd(a.second, dy)))
+                    }
+                    // "between A and B"  ->  2 * cur = A + B
+                    4 -> {
+                        val a = point(split[1])
+                        val b = point(split[3])
+                        solver.add(ctx.mkEq(ctx.mkMul(two, cur.first), ctx.mkAdd(a.first, b.first)))
+                        solver.add(ctx.mkEq(ctx.mkMul(two, cur.second), ctx.mkAdd(a.second, b.second)))
+                    }
+                }
+            }
+
+            when (solver.check()) {
+                Status.SATISFIABLE -> {
+                    val target = vars[pointToFind]!!
+                    val m = solver.model
+                    val xv = m.eval(target.first, true) as RatNum
+                    val yv = m.eval(target.second, true) as RatNum
+                    println("$pointToFind = $xv,$yv")
+
+                    // Uniqueness check: is there any other solution for the target?
+                    solver.push()
+                    solver.add(ctx.mkOr(ctx.mkNot(ctx.mkEq(target.first, xv)), ctx.mkNot(ctx.mkEq(target.second, yv))))
+                    when (solver.check()) {
+                        Status.UNSATISFIABLE -> println("$pointToFind is unique")
+                        Status.SATISFIABLE -> println("NOT unique, e.g. ${solver.model.eval(target.first, true)},${solver.model.eval(target.second, true)}")
+                        else -> println("uniqueness unknown")
+                    }
+                    solver.pop()
+                }
+                Status.UNSATISFIABLE -> println("No solution exists")
+                else -> println("Z3 gave up: ${solver.reasonUnknown}")
+            }
+        }
 
         return 0
     }
