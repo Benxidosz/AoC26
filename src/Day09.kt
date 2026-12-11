@@ -88,40 +88,42 @@ fun main() {
             }
         }
     }
-    
-    fun dfs(map: MutableList<MutableList<Char>>, n: Int, pos: IPos, dir: IPos, closed: MutableSet<IPos>): Boolean {
-        if (pos == IPos(0, 0)) {
-            return closed.size == n - 1
+    data class DfsArg (
+        val map: MutableList<MutableList<Char>>, val n: Int, val pos: IPos, val dir: IPos, val closed: MutableSet<IPos>
+    )
+    val dfs = DeepRecursiveFunction<DfsArg, Boolean> { data ->
+        if (data.pos == IPos(0, 0)) {
+            return@DeepRecursiveFunction data.closed.size == data.n - 1
         }
         
-        if (!map.isValidIndex(pos)) return false
+        if (!data.map.isValidIndex(data.pos)) return@DeepRecursiveFunction false
         
-        val open = when (val c = map.get(pos)) { 
+        val open = when (val c = data.map.get(data.pos)) { 
             '#' -> mutableListOf<IPos>()
-            '.' -> possibleDirs.filter { it != dir }
+            '.' -> possibleDirs.filter { it != data.dir }
             else -> {
-                if (dir in closeDirs.getOrDefault(c, mutableListOf())) return false
-                requiredDirs.getOrDefault(c, mutableListOf()).filter { it != dir }
+                if (data.dir in closeDirs.getOrDefault(c, mutableListOf())) return@DeepRecursiveFunction false
+                requiredDirs.getOrDefault(c, mutableListOf()).filter { it != data.dir }
             }
         }
         
         val to = open.filter {
-            if (closed.contains(pos + it)) return@filter false
+            if (data.closed.contains(data.pos + it)) return@filter false
 
-            val closedClone = closed.toMutableSet()
-            closedClone.add(pos)
-            dfs(map, n, pos + it, it * -1, closedClone)
+            val closedClone = data.closed.toMutableSet()
+            closedClone.add(data.pos)
+            callRecursive(DfsArg(data.map, data.n, data.pos + it, it * -1, closedClone))
         }
         
         if (to.size == 1) {
-            map.set(pos, requiredDirs.entries.first {
-                it.value.all { d -> d == dir || d == to.first() }
+            data.map.set(data.pos, requiredDirs.entries.first {
+                it.value.all { d -> d == data.dir || d == to.first() }
             }.key)
             
-            return true
+            return@DeepRecursiveFunction true
         }
         
-        return false
+        return@DeepRecursiveFunction false
     }
 
     fun part2(input: List<String>): Long {
@@ -129,7 +131,7 @@ fun main() {
 
         fillTrivial(map)
         
-        dfs(map, map.fold(0) {acc, chars -> acc + chars.size - chars.count { it == '#' }}, IPos(1, 0), IPos(-1, 0), mutableSetOf())
+        dfs(DfsArg(map, map.fold(0) {acc, chars -> acc + chars.size - chars.count { it == '#' }}, IPos(1, 0), IPos(-1, 0), mutableSetOf()))
         
         return map.foldIndexed(0L) { y, acc, row ->
             row.foldIndexed(acc) { x, acc, c ->
